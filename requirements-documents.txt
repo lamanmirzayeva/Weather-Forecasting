@@ -1,0 +1,4 @@
+# Optional PDF export and page-count verification tools.
+# Forecasting and notebook dependencies are in requirements.txt.
+pypdfium2>=4.30,<6
+reportlab>=4.2,<5

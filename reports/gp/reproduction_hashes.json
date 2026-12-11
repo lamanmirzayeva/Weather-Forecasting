@@ -1,0 +1,15 @@
+{
+  "reports/gp/comparison_metrics.csv": "b21a693c8c50defb667b91d53d6a1fd4598c688aebef4bc398684ba973c4420b",
+  "reports/gp/gp_composite_a_test.csv": "18f79461afb2dca3752fafc12303f035294b397c618f79e06650471890af48d9",
+  "reports/gp/gp_composite_a_validation.csv": "d90d05749421627ad2dc7d5ef4b52a9a3d506bd440d86429bd913d51c7547a5c",
+  "reports/gp/gp_composite_b_validation.csv": "663475991a6dd55ff094fe4d57ec91b88eae243568c9d670d895feb73520920e",
+  "reports/gp/gp_composite_c_validation.csv": "28adef40f52589ae1fabd45a4083decdb6ce7e68452b39f8cde54c29a2ff1b63",
+  "reports/gp/gp_periodic_test.csv": "75989e0f8e89cdc4371937981bcf106013c7cd9b708a5b378331f420185db8e3",
+  "reports/gp/gp_periodic_validation.csv": "95568c6cb4e1f9bf8d6f1e7d2804e9a6ccbf4f9d23103bac94e72fa37b045d87",
+  "reports/gp/gp_rbf_test.csv": "cc2b87f74167895e1612d708a077101777fe866d4069d849d3db52cfba4b15b7",
+  "reports/gp/gp_rbf_validation.csv": "547aab9d1778cce34180f0fc0bc334412f69e7e4e390e2a2d2ec4235a6f24ee0",
+  "reports/gp/seasonal_metrics.csv": "5789eb1134d889918cc05bc4f10e81dc0bc1346cead37576ec37f350423c17f0",
+  "reports/gp/selected_models.csv": "6afd46b34de3326f60a9297c99b066f1b351d5b6e388a8c0ebace7aea970a7db",
+  "reports/gp/test_metrics.csv": "ac61c1624699db7324616632ae149b32fee618e1e697314777ca2922efb0305f",
+  "reports/gp/validation_metrics.csv": "78e59fa4aec7688552fd12b3c7a777807030831125d7436a52d2d172a619ec3e"
+}

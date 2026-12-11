@@ -1,0 +1,149 @@
+{
+  "selected_model": "gp_composite_a",
+  "kernel_parameters": {
+    "theta": [
+      0.14982246535253643,
+      0.32226205384584516,
+      -1.677677300879383,
+      0.6296089843349177,
+      -5.918536473371587
+    ],
+    "kernel": "1.08**2 * ExpSineSquared(length_scale=1.38, periodicity=365) + 0.432**2 * Matern(length_scale=1.88, nu=1.5) + WhiteKernel(noise_level=0.00269)",
+    "mean_c": 9.27156773211568,
+    "scale_c": 8.69977413555436,
+    "log_marginal_likelihood": -242.54771043325127,
+    "optimizer": [
+      {
+        "success": true,
+        "iterations": 26,
+        "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+        "budget": 120
+      }
+    ],
+    "converged": true,
+    "warnings": [],
+    "fit_seconds": 25.62539909995394,
+    "fit_start": "2019-01-01",
+    "fit_end": "2023-12-31",
+    "observations": 1825
+  },
+  "metrics": [
+    {
+      "model": "combined_K3_101",
+      "label": "Fourier + ARMA",
+      "study": "original frozen comparison",
+      "horizon": 1,
+      "n": 366,
+      "rmse": 2.4054985109,
+      "mae": 1.8148410112,
+      "coverage": 0.9371584699,
+      "mean_width": 9.2949770344,
+      "nlpd": 2.2969037862,
+      "family": null
+    },
+    {
+      "model": "combined_K3_101",
+      "label": "Fourier + ARMA",
+      "study": "original frozen comparison",
+      "horizon": 7,
+      "n": 360,
+      "rmse": 4.0187544116,
+      "mae": 3.0222827494,
+      "coverage": 0.9555555556,
+      "mean_width": 14.8559218464,
+      "nlpd": 2.81348849,
+      "family": null
+    },
+    {
+      "model": "gp_composite_a",
+      "label": "Composite GP",
+      "study": "retrospective GP extension",
+      "horizon": 1,
+      "n": 366,
+      "rmse": 2.4123638904,
+      "mae": 1.8150423213,
+      "coverage": 0.9371584699,
+      "mean_width": 9.3557318434,
+      "nlpd": 2.2996523224,
+      "family": "composite"
+    },
+    {
+      "model": "gp_composite_a",
+      "label": "Composite GP",
+      "study": "retrospective GP extension",
+      "horizon": 7,
+      "n": 360,
+      "rmse": 4.016690681,
+      "mae": 3.0233780838,
+      "coverage": 0.9583333333,
+      "mean_width": 14.957135356,
+      "nlpd": 2.8120452248,
+      "family": "composite"
+    },
+    {
+      "model": "gp_periodic",
+      "label": "Periodic GP",
+      "study": "retrospective GP extension",
+      "horizon": 1,
+      "n": 366,
+      "rmse": 3.9912298982,
+      "mae": 2.9642114429,
+      "coverage": 0.9590163934,
+      "mean_width": 14.7858729227,
+      "nlpd": 2.8063407507,
+      "family": "periodic"
+    },
+    {
+      "model": "gp_periodic",
+      "label": "Periodic GP",
+      "study": "retrospective GP extension",
+      "horizon": 7,
+      "n": 360,
+      "rmse": 4.0891893143,
+      "mae": 3.0440808444,
+      "coverage": 0.9555555556,
+      "mean_width": 14.7877307409,
+      "nlpd": 2.8341288695,
+      "family": "periodic"
+    },
+    {
+      "model": "gp_rbf",
+      "label": "RBF GP",
+      "study": "retrospective GP extension",
+      "horizon": 1,
+      "n": 366,
+      "rmse": 2.946665434,
+      "mae": 2.3252227307,
+      "coverage": 0.9617486339,
+      "mean_width": 11.7786784118,
+      "nlpd": 2.4999897244,
+      "family": "rbf"
+    },
+    {
+      "model": "gp_rbf",
+      "label": "RBF GP",
+      "study": "retrospective GP extension",
+      "horizon": 7,
+      "n": 360,
+      "rmse": 8.3391921479,
+      "mae": 6.8367172244,
+      "coverage": 0.9444444444,
+      "mean_width": 28.9206718471,
+      "nlpd": 3.5562108167,
+      "family": "rbf"
+    }
+  ],
+  "winter_seven_day": {
+    "model": "gp_composite_a",
+    "family": "composite",
+    "season": "DJF",
+    "horizon": 7,
+    "n": 85,
+    "rmse": 5.698654060536813,
+    "mae": 4.074976205566139,
+    "coverage": 0.8705882352941177,
+    "mean_width": 14.956602500048666,
+    "nlpd": 3.372963990231285
+  },
+  "study_status": "retrospective extension"
+}

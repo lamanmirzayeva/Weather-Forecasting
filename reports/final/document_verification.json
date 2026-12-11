@@ -1,0 +1,16 @@
+{
+  "main_text_pages": 9,
+  "references_start_page": 10,
+  "total_paper_pages": 10,
+  "presentation_slides": 12,
+  "authors": [
+    "Laman Mirzayeva",
+    "Jiayu Tian"
+  ],
+  "sha256": {
+    "paper/main.tex": "ded895feb65f71d112d47b107e52b7493ee7d3ace04d491f631b7fe4d44ee62b",
+    "paper/CPTS570_GP_Temperature_Forecasting.pdf": "c804bf907593dcac9909b4da55d2b6cdde3b4d011662ce2467328928e214442f",
+    "presentation/CPTS570_GP_Temperature_Forecasting.pdf": "87b336ca1afa31b3629105b6d8d9bcd5438cbc070a75a81f5950eca8d127aa5c",
+    "presentation/CPTS570_GP_Temperature_Forecasting.pptx": "c9cfba5b53662dc8cec7897c25c5e454a9136fb7872dcc015adf36bd56ffb0f0"
+  }
+}

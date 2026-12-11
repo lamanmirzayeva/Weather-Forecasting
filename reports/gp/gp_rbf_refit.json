@@ -1,0 +1,25 @@
+{
+  "theta": [
+    -0.3698348482153329,
+    0.9182768167050857,
+    -3.5360359694624655
+  ],
+  "kernel": "0.831**2 * RBF(length_scale=2.5) + WhiteKernel(noise_level=0.0291)",
+  "mean_c": 9.27156773211568,
+  "scale_c": 8.69977413555436,
+  "log_marginal_likelihood": -650.9931823281672,
+  "optimizer": [
+    {
+      "success": true,
+      "iterations": 9,
+      "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "budget": 120
+    }
+  ],
+  "converged": true,
+  "warnings": [],
+  "fit_seconds": 6.825390400015749,
+  "fit_start": "2019-01-01",
+  "fit_end": "2023-12-31",
+  "observations": 1825
+}

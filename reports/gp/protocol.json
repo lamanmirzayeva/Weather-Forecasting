@@ -1,0 +1,53 @@
+{
+  "study_status": "retrospective extension: 2024 outcomes already examined in original study",
+  "training": "2019-01-01/2022-12-31",
+  "validation": "2023-01-01/2023-12-31",
+  "retrospective_comparison": "2024-01-01/2024-12-31",
+  "selection": "minimum equal-weight mean validation RMSE at horizons 1 and 7, per kernel family",
+  "horizons": [
+    1,
+    7
+  ],
+  "annual_period_days": 365.25,
+  "matern_nu": 1.5,
+  "candidate_initializations": [
+    {
+      "name": "gp_rbf",
+      "family": "rbf",
+      "short_scale": 7.0,
+      "periodic_scale": 1.0
+    },
+    {
+      "name": "gp_periodic",
+      "family": "periodic",
+      "short_scale": 7.0,
+      "periodic_scale": 1.0
+    },
+    {
+      "name": "gp_composite_a",
+      "family": "composite",
+      "short_scale": 2.0,
+      "periodic_scale": 0.5
+    },
+    {
+      "name": "gp_composite_b",
+      "family": "composite",
+      "short_scale": 7.0,
+      "periodic_scale": 1.0
+    },
+    {
+      "name": "gp_composite_c",
+      "family": "composite",
+      "short_scale": 21.0,
+      "periodic_scale": 2.0
+    }
+  ],
+  "normalization": "mean and population standard deviation from fitting observations only; frozen during evaluation",
+  "intervals": "nominal 95% future-observation Gaussian intervals including learned white noise; no parameter uncertainty",
+  "update": "exact Gaussian conditioning on revealed observations; no kernel hyperparameter optimization during evaluation",
+  "source_sha256": {
+    "scripts/gp_forecasting.py": "0d90ea5923b48f83741850886952c82c9228d8784d16fc8eea8ae17616085142",
+    "scripts/run_gp_experiment.py": "0b219d9c8db205bac80038b08cb5aa1eb29f3d2e3f35eebc759f101a2c9e74ea"
+  },
+  "data_sha256": "9cc2f7d3b928273d31358c9feaa9f164a6ec03d782a5a89c37bbd9f0c2064f73"
+}

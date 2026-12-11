@@ -1,0 +1,463 @@
+\documentclass{article}
+\usepackage[preprint,nonatbib]{neurips_2025}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,booktabs,graphicx,url,hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\title{Daily Temperature Forecasting\\with Composite Gaussian Processes}
+\author{Laman Mirzayeva \qquad Jiayu Tian\\Washington State University\\CPTS 570 Machine Learning, Fall 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study Gaussian-process (GP) regression for daily mean temperature forecasting
+at Pullman/Moscow Regional Airport. A composite covariance combines annual
+periodicity, local Mat\'ern dependence, and independent observation noise.
+Covariance parameters are learned by marginal likelihood, configurations are
+selected using chronological 2023 validation, and forecasts are evaluated
+over 2024. The data contain 2,191 observed daily temperatures from 2019--2024.
+Comparators include RBF and periodic GPs, persistence, Fourier regression,
+nonseasonal ARIMA, and Fourier regression with ARMA errors. Composite GP RMSEs
+are 2.412 and 4.017\,$^\circ$C at one and seven days, versus 2.405 and 4.019
+for Fourier--ARMA. Annual prediction-interval coverage is near 95\%, but
+seven-day winter coverage is only 87.1\%. These retrospective results support
+explicit seasonal covariance and show comparable accuracy to a strong
+statistical baseline. Fresh prospective evaluation remains necessary.
+\end{abstract}
+\section{Introduction and related work}
+Daily temperature combines a recurring annual cycle with departures associated
+with recent weather. A forecasting model must represent these sources of
+variation while accounting for future observation uncertainty. Our research
+question is whether a GP with seasonal and local covariance provides useful
+one- and seven-day forecasts, and how its accuracy and uncertainty compare
+with simpler kernels and established time-series baselines. Our objectives
+are to implement reproducible GP conditioning, assess kernel components,
+and examine calibration across seasons.
+
+A GP defines a distribution over functions through a mean and covariance
+function~\cite{gpml}. Kernel composition expresses assumptions about
+smoothness and recurrence without specifying a finite set of regression
+coefficients. We use standard periodic and Mat\'ern kernels implemented in
+scikit-learn~\cite{sklearn}. The contribution is their controlled application
+and evaluation under a common calendar-aware forecasting protocol.
+
+Dynamic harmonic regression represents seasonal periods with Fourier
+predictors and ARMA errors~\cite{fpp}. It supplies an interpretable comparator:
+seasonality enters a deterministic mean, whereas our GP places it in a
+covariance. Hyndman and Khandakar~\cite{hk} motivate systematic ARIMA order
+selection. Here a bounded grid and chronological validation support selection
+within each family. Earlier Fourier--ARMA experiments remain frozen baselines.
+Their 2024 outcomes had already been examined before GP development, making
+the expanded comparison retrospective. Chronological prediction prevents
+within-forecast leakage but does not remove research-level reuse of the year.
+
+\newpage
+\section{Data and chronological separation}
+\subsection{Source and target variable}
+The target is daily mean temperature at Pullman/Moscow Regional Airport in
+eastern Washington. We use NOAA's Global Surface Summary of the Day
+(GSOD)~\cite{noaa}, station \texttt{72785794129}, from January 1, 2019 through
+December 31, 2024. Dates supply daily calendar coordinates. The NOAA temperature
+field is converted from Fahrenheit to Celsius as $T_C=(T_F-32)5/9$.
+Cached annual inputs and download metadata support an audit of the series.
+
+The complete calendar has 2,192 dates and 2,191 observed temperatures. The
+missing observation is December 31, 2021. We retain its calendar position and
+omit it from GP conditioning; no temperature is imputed. Elapsed days from
+January 1, 2019 define the GP input, so missing observations and leap days
+cannot shorten a forecast horizon. All six annual cycles come from one station.
+A separately audited backup station does not enter these forecasts.
+
+\begin{table}[h]\centering
+\caption{Chronological partitions. Refit includes training and validation.}
+\begin{tabular}{llrr}\toprule
+Purpose & Period & Calendar days & Observed temperatures\\\midrule
+Training & 2019--2022 & 1,461 & 1,460\\
+Validation & 2023 & 365 & 365\\
+Final refit & 2019--2023 & 1,826 & 1,825\\
+Evaluation & 2024 & 366 & 366\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{figures/gp_data.pdf}
+\caption{Daily mean temperature. Annual recurrence coexists with substantial
+departures over shorter periods.}\end{figure}
+
+\subsection{Preprocessing and scope}
+Each GP fit subtracts the mean and divides by the population standard deviation
+of its available fitting observations. These constants are estimated again
+for the final refit through 2023 and remain fixed throughout 2024. Later
+outcomes never determine preprocessing constants for an earlier fit.
+Predictions and standard deviations return to Celsius before scoring.
+
+Only temperature history enters the model. Humidity, wind, atmospheric pressure,
+and numerical weather forecasts are outside the present inputs. This scope
+permits a direct comparison of seasonal and local temporal structure, but
+limits anticipation of new air masses and abrupt cold events. Six years offer
+limited evidence about rare extremes or long-term climate change. We treat
+the station as a case study rather than a representative sample of climates.
+The retained missing date is in training; validation and evaluation observations
+are complete, so target-count differences between horizons arise from the
+evaluation window rather than missing test outcomes.
+
+\newpage
+\section{Main method: composite Gaussian-process regression}
+\subsection{Prior and observation model}
+Let $t$ denote elapsed calendar days and $z_t$ standardized temperature.
+Our model is
+\begin{equation}
+ f(t)\sim\mathcal{GP}(0,k_f),\quad z_t=f(t)+\epsilon_t,
+ \quad\epsilon_t\overset{\mathrm{iid}}\sim\mathcal N(0,\sigma_n^2).
+\end{equation}
+The zero mean applies after fit-only centering; the Celsius prior mean is the
+fitted constant temperature. The observation covariance is
+$k_y(t,t')=k_f(t,t')+\sigma_n^2\mathbf1\{t=t'\}$. Noise represents independent
+variation unexplained by the latent function, rather than a separately measured
+sensor error. Kernel amplitudes below denote variances in standardized units.
+
+\subsection{Seasonal and local covariance}
+For $r=|t-t'|$, the composite latent covariance is
+\begin{align}
+ k_f(t,t')&=k_P(t,t')+k_M(t,t'),\\
+ k_P(t,t')&=a_P\exp\left[-2\sin^2(\pi r/P)/\ell_P^2\right],
+ \qquad P=365.25\text{ days},\\
+ k_M(t,t')&=a_M(1+\sqrt3r/\ell_M)\exp(-\sqrt3r/\ell_M).
+\end{align}
+The periodic kernel connects dates at similar annual phases, including dates
+in different years. Its length scale $\ell_P$ controls variation within annual
+phase and is not a duration in days. We fix the annual period instead of
+estimating it from a few cycles. A 365.25-day period approximates the calendar
+year while preserving absolute elapsed-day coordinates.
+
+The Mat\'ern-$3/2$ kernel links nearby days and allows less smooth local
+functions than an RBF kernel. Its length scale $\ell_M$ is in days. The sum
+lets seasonal and local variation contribute simultaneously. Independent latent
+GPs with these covariances add to a GP with their summed covariance. Thus we
+combine kernels inside one probabilistic model rather than average predictions
+from separately fitted models. Independent white noise completes the
+observation covariance.
+
+\subsection{Kernel comparisons}
+A periodic-only GP uses $k_f=k_P$. The RBF-only GP uses
+\begin{equation}
+ k_f(t,t')=a_R\exp[-r^2/(2\ell_R^2)].
+\end{equation}
+Both retain learned noise variance and the same fitting and forecasting
+procedures. These comparisons assess the selected covariance structures rather
+than every possible GP formulation. As an RBF's covariance with history
+decays, its posterior mean tends toward the fitted constant mean. The periodic
+term instead supplies information from earlier annual phases. Neither kernel
+can anticipate a new weather event absent from its input history.
+
+The methodological design is an interpretable seasonal-plus-local model,
+with kernel comparisons and statistical baselines evaluated on matching
+forecast targets. Its value must be assessed empirically rather than inferred
+from the flexibility of a GP prior alone.
+
+\newpage
+\section{Learning and sequential prediction}
+\subsection{Marginal likelihood}
+For observed fitting dates $X=(t_1,\ldots,t_n)$ and standardized responses
+$\mathbf z$, let $C=K_y(X,X)+\delta I$ with jitter $\delta=10^{-8}$.
+We maximize
+\begin{equation}
+ \log p(\mathbf z\mid X,\theta)
+ =-\tfrac12\mathbf z^TC^{-1}\mathbf z
+ -\tfrac12\log|C|-\tfrac n2\log(2\pi).
+\end{equation}
+L-BFGS-B optimizes logarithmic kernel variances, length scales, and observation
+noise within bounds. The objective balances fit with the covariance
+log-determinant; it does not directly minimize evaluation RMSE.
+Scikit-learn covariance objects and exact Gaussian linear algebra implement
+the model. Jitter stabilizes factorization and remains separate from noise.
+
+\subsection{Predictive distribution}
+At an origin with history $(X_o,\mathbf z_o)$, define
+$c_*=k_f(X_o,t_*)$ and $C_o=K_y(X_o,X_o)+\delta I$. Then
+\begin{align}
+ \mu_*&=c_*^TC_o^{-1}\mathbf z_o,\\
+ v_*&=k_f(t_*,t_*)+\sigma_n^2-c_*^TC_o^{-1}c_*.
+\end{align}
+For a distinct future date the cross-covariance excludes white noise. Future
+observation variance includes modeled noise and excludes target jitter.
+With fitted mean $b$ and scale $s$, the Celsius mean is $b+s\mu_*$ and the
+standard deviation is $s\sqrt{v_*}$. We report $b+s\mu_*\pm1.96s\sqrt{v_*}$
+as the nominal 95\% Gaussian prediction interval for a future observation.
+It is not merely an interval for the latent seasonal function.
+
+\subsection{Daily rolling conditioning}
+Starting with observations through December 31, 2023, we predict one and
+seven calendar days ahead. We reveal the next daily observation and advance
+the origin. Hyperparameters and normalization remain fixed while the
+conditioning history grows. A January 7 forecast issued December 31 cannot
+use January 1--6 temperatures, even though later origins can use them.
+
+The implementation factors a covariance matrix over ordered observed calendar
+dates once using fixed parameters. Leading Cholesky blocks are exactly the
+factors for the corresponding history prefixes. Forecasts use only innovations
+revealed by the origin. Precomputing covariances for known future dates uses
+no future responses. For $C=LL^T$, prefix innovations solve
+$L_{1:n,1:n}\eta_{1:n}=\mathbf z_{1:n}$. A target's conditional mean uses
+$L_{j,1:n}\eta_{1:n}$ and its conditional variance subtracts
+$\|L_{j,1:n}\|^2$ from its observation variance. Later innovations cannot
+enter an earlier forecast.
+
+Tests compare this procedure with independent conditioning on past data and
+perturb future outcomes to check invariance of earlier forecasts. Missing
+responses are omitted without changing time distances. Exact factorization
+requires cubic time and quadratic memory in the number of dates. It is
+feasible here but would need approximation for much larger station networks.
+Parameters are point estimates, so intervals omit their estimation uncertainty.
+
+\newpage
+\section{Experimental design and evaluation}
+\subsection{Selection and retained baselines}
+All families share the partitions in Table 1 and the same 2024 target dates.
+Validation uses 365 one-day and 359 seven-day targets. Evaluation uses 366
+one-day and 360 seven-day targets, beginning January 1 and January 7.
+Forecasts stop when their targets would leave the evaluation year. The
+selection score is the mean of one- and seven-day validation RMSEs, weighting
+the horizons equally. Selection occurs within each family; the composite GP
+is the principal method by study design.
+
+Retained statistical baselines are persistence (the latest available
+temperature), Fourier regression with independent errors, nonseasonal ARIMA,
+and Fourier regression with ARMA errors. The Fourier mean is
+\begin{equation}
+ m(t)=\beta_0+\sum_{j=1}^{K}
+ [\alpha_j\sin(2\pi jt/365.25)+\beta_j\cos(2\pi jt/365.25)].
+\end{equation}
+The combined baseline models $y_t=m(t)+u_t$ with ARMA dependence in $u_t$.
+Here $K$ counts sine--cosine pairs, not GP kernels. Regression and ARMA
+parameters are estimated jointly with the SARIMAX state-space implementation.
+Annual structure enters a finite deterministic mean, unlike our GP covariance.
+
+The earlier baseline search considered $K\in\{1,2,3\}$, AR/MA orders
+$0$--$3$, and differencing $0$ or $1$ for nonseasonal ARIMA. Its 83 fitted
+candidates comprise 3 seasonal, 32 ARIMA, and 48 combined specifications.
+Persistence needs no fit. These experiments remain frozen without retuning.
+The selected baselines are Fourier regression with $K=3$, ARIMA$(3,0,3)$,
+and Fourier--ARMA with $K=3$ and ARMA$(1,1)$ errors.
+
+\subsection{Point and probabilistic scores}
+For $N$ errors $e_i=\widehat y_i-y_i$, we compute
+\begin{equation}
+ \mathrm{RMSE}=\sqrt{N^{-1}\sum_i e_i^2},\qquad
+ \mathrm{MAE}=N^{-1}\sum_i|e_i|.
+\end{equation}
+Both use Celsius; RMSE penalizes larger misses more strongly. For Gaussian
+observation forecasts with variances $v_i$ on that scale, negative log
+predictive density is
+\begin{equation}
+ \mathrm{NLPD}=N^{-1}\sum_i\left[
+ \tfrac12\log(2\pi v_i)+\frac{(y_i-\widehat y_i)^2}{2v_i}\right].
+\end{equation}
+Lower NLPD indicates better predictive density on this fixed measurement
+scale. Coverage is the observed fraction inside individual 95\% intervals;
+mean width measures sharpness. Coverage alone can reward excessively wide
+intervals, so we examine width and density scores together. Persistence has
+no probabilistic specification here and receives no uncertainty scores.
+
+The saved GP protocol records data and source hashes, candidate definitions,
+and retrospective status. Rolling conditioning avoids future-response
+leakage into an individual forecast. It does not make 2024 a new untouched
+evaluation year, because earlier research had already exposed its outcomes.
+We report descriptive comparisons without significance claims for tiny
+differences or universal conclusions from one airport and one evaluation year.
+
+\newpage
+\section{Validation and fitted model}
+\subsection{Candidate search}
+We fit one RBF GP, one periodic GP, and three composite initializations.
+Composite starts pair local length scales of 2, 7, and 21 days with periodic
+length scales of 0.5, 1, and 2. They are initializations of the same structure,
+not different algorithms. Each fit optimizes covariance parameters on
+2019--2022 and receives rolling-origin scores on 2023.
+
+\begin{table}[h]\centering
+\caption{GP validation RMSE in Celsius. The mean is the selection criterion.
+Rounding conceals tiny differences among composite initializations.}
+\input{tables/validation.tex}\end{table}
+
+The first composite initialization has the lowest recorded mean validation
+RMSE within its family. The three starts produce almost identical scores.
+This supports local numerical consistency without establishing a global
+likelihood optimum. The RBF GP has substantially higher seven-day error.
+A periodic-only GP is competitive at seven days, whereas the composite's
+local covariance substantially improves next-day accuracy relative to it.
+
+\subsection{Optimization and final refit}
+Component variance bounds are $[10^{-3},100]$. RBF length bounds are
+$[0.25,730]$ days, periodic phase length bounds are $[0.05,5]$, and Mat\'ern
+length bounds are $[0.25,90]$ days. The annual period stays fixed; noise
+variance bounds are $[10^{-4},2]$. Optimization allows 120 iterations and a
+300-iteration retry on failure. All five initial fits and three selected-family
+refits report convergence. This means their numerical stopping conditions
+were met, not that the assumptions or forecasts are necessarily correct.
+Metadata preserve iteration counts, warnings, and fitting times.
+
+Refitting through December 31, 2023 gives a normalization mean of
+9.272\,$^\circ$C and scale of 8.700\,$^\circ$C. The approximate composite
+covariance parameters are:
+\begin{center}\begin{tabular}{lr}\toprule
+Parameter & Final refit value\\\midrule
+Periodic variance $a_P$ & 1.162\\
+Periodic phase length $\ell_P$ & 1.380\\
+Mat\'ern variance $a_M$ & 0.187\\
+Mat\'ern length $\ell_M$ (days) & 1.877\\
+Independent noise variance $\sigma_n^2$ & 0.00269\\\bottomrule
+\end{tabular}\end{center}
+
+Variances are standardized rather than Celsius squared. The short local
+length suggests recent departures contribute less as horizon increases;
+dependence does not end abruptly at 1.877 days. The fitted periodic covariance
+still links similar annual phases when local covariance becomes small.
+These parameter interpretations follow the chosen kernel form rather than
+proving a physical mechanism for temperature changes.
+
+The GP and statistical baseline searches use different parameterizations and
+budgets. Their scores compare realized forecasting performance, not equal-cost
+optimization efficiency. Validation selection is also imperfect: only one
+year informs it, and closely ranked specifications can exchange order under
+different data or numerical settings. We therefore preserve full candidate
+results rather than reporting the selected specification alone.
+
+\newpage
+\section{Retrospective point-forecast results}
+\begin{table}[h]\centering
+\caption{2024 accuracy on matched targets, in Celsius. Lower is better.}
+\small\input{tables/point.tex}\end{table}
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{figures/gp_accuracy.pdf}
+\caption{RMSE by horizon. Annual structure is particularly useful compared
+with the selected RBF-only GP at seven days.}\end{figure}
+
+\subsection{Comparison with statistical baselines}
+Composite GP one-day RMSE is 2.412\,$^\circ$C versus 2.405 for Fourier--ARMA.
+Their one-day MAEs are almost identical. At seven days the RMSEs are 4.017
+and 4.019\,$^\circ$C. The GP's difference is about 0.002\,$^\circ$C and
+provides no compelling practical advantage; its seven-day MAE is slightly
+higher. These mixed small differences support comparable performance on this
+year, without a superiority claim.
+
+Persistence demonstrates the effect of horizon: the latest temperature is
+useful for tomorrow but seven-day RMSE reaches 5.556\,$^\circ$C. Nonseasonal
+ARIMA improves on persistence at both horizons but remains weaker at seven
+days than models with annual structure. Fourier-only seven-day RMSE is
+4.034\,$^\circ$C, close to the composite GP and Fourier--ARMA. This limits
+the demonstrated incremental week-ahead value of local dependence.
+
+\subsection{Interpretation of kernel comparisons}
+The composite reduces one-day RMSE from the periodic GP's 3.991 to
+2.412\,$^\circ$C. At seven days the difference is smaller, from 4.089 to
+4.017\,$^\circ$C. This pattern is consistent with rapidly decaying local
+covariance, leaving annual structure to determine much of the longer-horizon
+forecast. RBF-only seven-day RMSE is 8.339\,$^\circ$C: local smoothness
+without annual recurrence loses useful information away from recent dates.
+
+This result concerns the selected RBF configuration under the present
+protocol, rather than every RBF-based formulation. These comparisons also
+do not establish performance relative to operational weather systems, neural
+forecasters, or multivariate GPs, which we did not evaluate. A flexible prior
+alone cannot compensate for missing atmospheric predictors or guarantee
+improvement over a strong statistical benchmark.
+
+\newpage
+\section{Predictive uncertainty}
+\begin{table}[h]\centering
+\caption{2024 observation uncertainty. Width is the full 95\% interval width;
+NLPD evaluates densities on the Celsius scale.}
+\small\input{tables/uncertainty.tex}\end{table}
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{figures/gp_intervals.pdf}
+\caption{Composite GP mean and nominal 95\% observation intervals by target
+date. Every forecast uses the history available at its individual origin.}
+\end{figure}
+
+Composite coverage is 93.7\% at one day and 95.8\% at seven days. Mean width
+increases from 9.356 to 14.957\,$^\circ$C as the target moves farther from
+the information available at issuance. These are full upper-minus-lower
+widths, not error bars of that size on each side of the forecast.
+
+Nominal 95\% means the predictive Gaussian assigns 95\% of its probability
+to the interval. Empirical coverage measures the fraction of observed targets
+actually inside it. Neither guarantees success for a particular date. The
+January cold departure illustrates a limitation: the seven-day mean follows
+the seasonal pattern and misses the depth of the event.
+
+The stationary covariance produces nearly constant marginal widths at a fixed
+horizon in this dense daily evaluation. Independent noise does not explicitly
+adapt to season or weather regime. Near-nominal annual coverage can therefore
+coexist with poor conditional calibration, which motivates the seasonal
+breakdown on the following page. The Gaussian observation distribution and
+point-estimated kernel parameters remain simplifying assumptions.
+
+\newpage
+\section{Seasonal limitations, reproducibility, and conclusions}
+\subsection{Winter undercoverage}
+\begin{table}[h]\centering
+\caption{Composite GP seven-day evaluation by target-date season. DJF pools
+January, February, and December 2024 rather than one contiguous winter.}
+\input{tables/seasonal.tex}\end{table}
+Winter has the largest seven-day RMSE, 5.699\,$^\circ$C, and lowest coverage,
+87.1\%. Other seasons exceed nominal 95\% coverage. The annual average
+therefore conceals winter undercoverage alongside conservative intervals in
+other seasons. Winter has only 85 targets; these descriptive differences
+identify a sample limitation rather than a universal rate for all winters.
+
+The GP assumes Gaussian observations with fixed covariance parameters.
+It does not explicitly model heavy tails or weather-dependent noise variance.
+We have not conducted new GP innovation normality or ARCH tests. Diagnostics
+from the previous Fourier--ARMA study apply to that baseline, not to GP
+residuals. Seasonal GP coverage itself supplies evidence for further work.
+
+\subsection{Reproducibility}
+The repository provides Python code, cached inputs, fitting metadata, saved
+forecasts, and an executed demo notebook. Kernel construction and exact rolling
+conditioning are explicit. The notebook reconstructs a selected forecast using
+independent direct conditioning. Tests check this agreement, calendar distances
+across missing and leap dates, and invariance of earlier predictions to future
+response changes. Read-only checks recompute scores and verify frozen source
+and data hashes. Rerunning optimization can change last digits across software
+or linear-algebra versions, so saved results remain the publication reference.
+
+Paper and presentation sources accompany the PDFs. Tables and figures derive
+from the same saved forecast outputs. The submission archive includes the
+executed notebook and cached data while excluding local environments and
+compiler files. It also preserves the original statistical baseline experiments
+so the GP's relative performance can be reviewed without reselecting models.
+
+\subsection{Future evaluation and conclusion}
+The next step is prospective evaluation with kernel choices fixed before new
+outcomes are inspected. Additional weather stations would assess geographic
+transfer. Atmospheric predictors might help anticipate changes temperature
+history misses, but must be available at forecast issuance rather than
+supplied as future realized values. Flexible noise or variance models could
+address winter undercoverage; each extension requires renewed chronological
+validation and assessment of both sharpness and coverage.
+
+The composite GP yields useful temperature forecasts and explicit observation
+uncertainty. It improves on the selected GP kernel baselines, especially at one
+day relative to a periodic-only model. It performs about as well as
+Fourier--ARMA retrospectively, with no clear seven-day advantage. Winter
+uncertainty remains insufficiently calibrated. These conclusions delimit the
+present model and identify concrete requirements for a stronger forecasting
+study rather than claiming an operational weather forecasting system.
+
+\newpage
+\begin{thebibliography}{9}
+\bibitem{gpml} Carl Edward Rasmussen and Christopher K. I. Williams.
+\emph{Gaussian Processes for Machine Learning}. MIT Press, 2006.
+\url{https://gaussianprocess.org/gpml/}.
+\bibitem{sklearn} Fabian Pedregosa et al. Scikit-learn: Machine learning in
+Python. \emph{Journal of Machine Learning Research}, 12:2825--2830, 2011.
+GP documentation: \url{https://scikit-learn.org/stable/modules/gaussian_process.html}.
+\bibitem{fpp} Rob J. Hyndman and George Athanasopoulos.
+\emph{Forecasting: Principles and Practice}, 3rd ed. OTexts, 2021.
+\url{https://otexts.com/fpp3/dynamic-regression.html}.
+\bibitem{hk} Rob J. Hyndman and Yeasmin Khandakar. Automatic time series
+forecasting: The forecast package for R. \emph{Journal of Statistical Software},
+27(3):1--22, 2008. \url{https://www.jstatsoft.org/article/view/v027i03}.
+\bibitem{noaa} NOAA NCEI. Global Surface Summary of the Day. Station
+72785794129, 2019--2024.
+\url{https://www.ncei.noaa.gov/data/global-summary-of-the-day/access/}.
+\end{thebibliography}
+\end{document}

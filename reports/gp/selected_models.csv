@@ -1,0 +1,4 @@
+family,model,mean_validation_rmse
+composite,gp_composite_a,2.915907578258728
+periodic,gp_periodic,3.666598996079918
+rbf,gp_rbf,5.611938556644502
